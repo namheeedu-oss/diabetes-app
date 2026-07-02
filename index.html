@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 당뇨병 위험도 정밀 분석기</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons for Beautiful UI -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Pretendard', sans-serif;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-indigo-700 via-purple-700 to-indigo-800 text-white shadow-lg sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-white/10 p-2.5 rounded-xl backdrop-blur-md">
+          <i class="fa-solid fa-heart-pulse text-2xl text-rose-400 animate-pulse"></i>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">AI DIA-SENSE</h1>
+          <p class="text-xs text-indigo-200">로지스틱 회귀 모델 기반 당뇨병 발병 예측 & 건강 처방 솔루션</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="loadPreset('healthy')" class="bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 border border-white/10">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> 정상 건강군 프리셋
+        </button>
+        <button onclick="loadPreset('borderline')" class="bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 border border-white/10">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 당뇨 경계선군 프리셋
+        </button>
+        <button onclick="loadPreset('high')" class="bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 border border-white/10">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> 고위험 당뇨의심군 프리셋
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Wrapper -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- Left Column: Variable Input Form -->
+    <section class="lg:col-span-7 flex flex-col gap-6">
+      <!-- Input Category Tabs -->
+      <div class="bg-white p-2 rounded-xl shadow-sm border border-slate-100 flex gap-1">
+        <button onclick="switchTab('physical')" id="tab-physical" class="flex-1 py-2.5 text-sm font-semibold rounded-lg text-center transition flex items-center justify-center gap-2 bg-indigo-50 text-indigo-700">
+          <i class="fa-solid fa-user"></i> 기본/신체 정보
+        </button>
+        <button onclick="switchTab('clinical')" id="tab-clinical" class="flex-1 py-2.5 text-sm font-semibold rounded-lg text-center transition flex items-center justify-center gap-2 text-slate-500 hover:bg-slate-50">
+          <i class="fa-solid fa-vial"></i> 임상 분석 수치
+        </button>
+        <button onclick="switchTab('lifestyle')" id="tab-lifestyle" class="flex-1 py-2.5 text-sm font-semibold rounded-lg text-center transition flex items-center justify-center gap-2 text-slate-500 hover:bg-slate-50">
+          <i class="fa-solid fa-person-running"></i> 생활 습관
+        </button>
+        <button onclick="switchTab('history')" id="tab-history" class="flex-1 py-2.5 text-sm font-semibold rounded-lg text-center transition flex items-center justify-center gap-2 text-slate-500 hover:bg-slate-50">
+          <i class="fa-solid fa-clipboard-user"></i> 과거력 & 사회환경
+        </button>
+      </div>
+
+      <!-- Form Inputs Container -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex-grow">
+        
+        <!-- Tab 1: Physical & Demographics -->
+        <div id="panel-physical" class="space-y-6">
+          <h3 class="text-lg font-bold text-slate-900 border-b pb-2 flex items-center gap-2">
+            <i class="fa-solid fa-user text-indigo-600"></i> 기본 신체 및 인적 인자
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">나이 (Age)</label>
+              <div class="relative rounded-md shadow-sm">
+                <input type="number" id="input-age" value="50" oninput="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">세</div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">성별 (Gender)</label>
+              <select id="input-gender" onchange="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                <option value="Female">여성 (Female)</option>
+                <option value="Male">남성 (Male)</option>
+                <option value="Other">기타 성별 (Other)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">신장 및 체중 (BMI 자동 계산)</label>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="relative rounded-md shadow-sm">
+                  <input type="number" id="input-height" value="165" oninput="triggerCalc()" placeholder="키" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">cm</div>
+                </div>
+                <div class="relative rounded-md shadow-sm">
+                  <input type="number" id="input-weight" value="65" oninput="triggerCalc()" placeholder="몸무게" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">kg</div>
+                </div>
+              </div>
+              <div class="mt-1 flex justify-between text-xs">
+                <span class="text-slate-400">체질량 지수 (BMI):</span>
+                <span id="label-bmi" class="font-bold text-indigo-600">23.88 kg/㎡</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">WHR (허리-엉덩이 비율)</label>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="relative rounded-md shadow-sm">
+                  <input type="number" id="input-waist" value="80" oninput="triggerCalc()" placeholder="허리둘레" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">cm</div>
+                </div>
+                <div class="relative rounded-md shadow-sm">
+                  <input type="number" id="input-hip" value="95" oninput="triggerCalc()" placeholder="엉덩이둘레" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">cm</div>
+                </div>
+              </div>
+              <div class="mt-1 flex justify-between text-xs">
+                <span class="text-slate-400">복부 비만 지표 (WHR 비율):</span>
+                <span id="label-whr" class="font-bold text-indigo-600">0.84</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">인종 (Ethnicity)</label>
+              <select id="input-ethnicity" onchange="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                <option value="White">백인 (White)</option>
+                <option value="Black">흑인 (Black)</option>
+                <option value="Hispanic">히스패닉 (Hispanic)</option>
+                <option value="Asian">아시아인/기타 (Asian/Other Base)</option>
+                <option value="Other">기타 특정 인종 (Other)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Clinical Biomarkers -->
+        <div id="panel-clinical" class="space-y-6 hidden">
+          <h3 class="text-lg font-bold text-slate-900 border-b pb-2 flex items-center gap-2">
+            <i class="fa-solid fa-vial text-indigo-600"></i> 주요 정밀 임상 검사 수치
+          </h3>
+          <p class="text-xs text-rose-500 font-medium">💡 HbA1c(당화혈색소)와 Fasting Glucose(공복혈당)는 당뇨 예측 성능에 지대한 가중치를 갖습니다.</p>
+          
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">당화혈색소 (HbA1c)</label>
+              <div class="relative rounded-md shadow-sm">
+                <input type="number" step="0.1" id="input-hba1c" value="6.5" oninput="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm font-bold text-indigo-700">
+                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">%</div>
+              </div>
+              <span class="text-[10px] text-slate-400">정상: &lt;5.7% / 경계선: 5.7~6.4% / 당뇨: 6.5%이상</span>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">공복 혈당 (Fasting Glucose)</label>
+              <div class="relative rounded-md shadow-sm">
+                <input type="number" id="input-fasting-glucose" value="111" oninput="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm font-bold text-indigo-700">
+                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">mg/dL</div>
+              </div>
+              <span class="text-[10px] text-slate-400">정상: &lt;100 / 공복장애: 100~125 / 당뇨의심: 126이상</span>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">식후 2시간 혈당 (Postprandial Glucose)</label>
+              <div class="relative rounded-md shadow-sm">
+                <input type="number" id="input-post-glucose" value="160" oninput="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">mg/dL</div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">인슐린 수치 (Insulin Level)</label>
+              <div class="relative rounded-md shadow-sm">
+                <input type="number" step="0.1" id="input-insulin" value="9.0" oninput="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">uIU/mL</div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">수축기 / 이완기 혈압 (Blood Pressure)</label>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="relative rounded-md shadow-sm">
+                  <input type="number" id="input-systolic" value="115" oninput="triggerCalc()" placeholder="수축기" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <div class="absolute inset-y-0 right-0 pr-2 flex items-center pointer-events-none text-slate-400 text-xs">SYS</div>
+                </div>
+                <div class="relative rounded-md shadow-sm">
+                  <input type="number" id="input-diastolic" value="75" oninput="triggerCalc()" placeholder="이완기" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <div class="absolute inset-y-0 right-0 pr-2 flex items-center pointer-events-none text-slate-400 text-xs">DIA</div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">안정시 심박수 (Heart Rate)</label>
+              <div class="relative rounded-md shadow-sm">
+                <input type="number" id="input-heartrate" value="70" oninput="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">bpm</div>
+              </div>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">콜레스테롤 프로파일 (Cholesterol & Lipids)</label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-0.5">총콜레스테롤</label>
+                  <input type="number" id="input-chol-total" value="185" oninput="triggerCalc()" class="w-full rounded-lg border-slate-200 bg-slate-50 border p-2 focus:ring-2 focus:ring-indigo-500 text-xs">
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-0.5">HDL (유익)</label>
+                  <input type="number" id="input-chol-hdl" value="54" oninput="triggerCalc()" class="w-full rounded-lg border-slate-200 bg-slate-50 border p-2 focus:ring-2 focus:ring-indigo-500 text-xs">
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-0.5">LDL (유해)</label>
+                  <input type="number" id="input-chol-ldl" value="103" oninput="triggerCalc()" class="w-full rounded-lg border-slate-200 bg-slate-50 border p-2 focus:ring-2 focus:ring-indigo-500 text-xs">
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-0.5">중성지방</label>
+                  <input type="number" id="input-triglycerides" value="120" oninput="triggerCalc()" class="w-full rounded-lg border-slate-200 bg-slate-50 border p-2 focus:ring-2 focus:ring-indigo-500 text-xs">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Lifestyle Factors -->
+        <div id="panel-lifestyle" class="space-y-6 hidden">
+          <h3 class="text-lg font-bold text-slate-900 border-b pb-2 flex items-center gap-2">
+            <i class="fa-solid fa-person-running text-indigo-600"></i> 일상생활 습관 인자
+          </h3>
+          <div class="space-y-5">
+            <!-- Slider for Physical Activity -->
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">주간 신체 활동량 (분)</label>
+                <span id="display-activity" class="text-sm font-bold text-indigo-600">120 분</span>
+              </div>
+              <input type="range" id="input-activity" min="0" max="480" step="10" value="120" oninput="syncRangeValue('activity')" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+              <span class="text-[10px] text-slate-400">WHO 가이드라인: 중강도 운동 기준 주 최소 150분 이상 권장</span>
+            </div>
+
+            <!-- Slider for Diet Score -->
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">자가 식생활 건강 평가 점수 (Diet Score)</label>
+                <span id="display-diet" class="text-sm font-bold text-indigo-600">6 점</span>
+              </div>
+              <input type="range" id="input-diet" min="1" max="10" step="1" value="6" oninput="syncRangeValue('diet')" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+              <span class="text-[10px] text-slate-400">1점(가장 나쁜 저영양/정제당 식사) ~ 10점(가장 완벽한 고기능 천연 식품 위주 건강 식단)</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Sleep hours -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">하루 평균 수면 시간</label>
+                <div class="relative rounded-md shadow-sm">
+                  <input type="number" step="0.5" id="input-sleep" value="7.0" oninput="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">시간</div>
+                </div>
+              </div>
+
+              <!-- Screen time -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">하루 미디어/화면 시청 시간</label>
+                <div class="relative rounded-md shadow-sm">
+                  <input type="number" step="0.5" id="input-screen" value="6.0" oninput="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">시간</div>
+                </div>
+              </div>
+
+              <!-- Alcohol per week -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">주간 알코올 섭취 횟수/잔</label>
+                <div class="relative rounded-md shadow-sm">
+                  <input type="number" step="0.5" id="input-alcohol" value="2.0" oninput="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">잔/회</div>
+                </div>
+              </div>
+
+              <!-- Smoking Status -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">현재 흡연 여부</label>
+                <select id="input-smoking" onchange="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <option value="Never">비흡연자 (Never Smoked)</option>
+                  <option value="Former">과거 흡연자 (Former Smoker)</option>
+                  <option value="Current">현재 흡연자 (Current Smoker)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Past Medical History & Environment -->
+        <div id="panel-history" class="space-y-6 hidden">
+          <h3 class="text-lg font-bold text-slate-900 border-b pb-2 flex items-center gap-2">
+            <i class="fa-solid fa-clipboard-user text-indigo-600"></i> 질환력, 가족력 및 거시환경 요소
+          </h3>
+          <div class="space-y-4">
+            <!-- Medical History Checkboxes (styled as large card toggles) -->
+            <div>
+              <span class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">중요 병력 및 가족 여건</span>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label id="btn-fam" class="flex items-center gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer select-none transition hover:bg-slate-100">
+                  <input type="checkbox" id="input-history-family" onchange="toggleCheckboxStyle('fam')" class="h-4 w-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500">
+                  <div>
+                    <p class="text-xs font-bold text-slate-700">당뇨 가족력</p>
+                    <p class="text-[10px] text-slate-400">부모/형제 중 당뇨 환자</p>
+                  </div>
+                </label>
+
+                <label id="btn-hyp" class="flex items-center gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer select-none transition hover:bg-slate-100">
+                  <input type="checkbox" id="input-history-hypertension" onchange="toggleCheckboxStyle('hyp')" class="h-4 w-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500">
+                  <div>
+                    <p class="text-xs font-bold text-slate-700">고혈압 병력</p>
+                    <p class="text-[10px] text-slate-400">고혈압 진단 또는 약 복용</p>
+                  </div>
+                </label>
+
+                <label id="btn-cardio" class="flex items-center gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer select-none transition hover:bg-slate-100">
+                  <input type="checkbox" id="input-history-cardio" onchange="toggleCheckboxStyle('cardio')" class="h-4 w-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500">
+                  <div>
+                    <p class="text-xs font-bold text-slate-700">심혈관 질환력</p>
+                    <p class="text-[10px] text-slate-400">뇌졸중, 심근경색 등</p>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Education & Income & Employment in Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">최종 학력 (Education)</label>
+                <select id="input-education" onchange="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <option value="College">대졸/학사 수준 (Graduate)</option>
+                  <option value="No formal">무학/초등이하 (No Formal)</option>
+                  <option value="Highschool">중고등학교 (Highschool)</option>
+                  <option value="Postgraduate">대학원 석박사 (Postgraduate)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">소득 수준 (Income)</label>
+                <select id="input-income" onchange="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <option value="High">상 (High/Base)</option>
+                  <option value="Low">하 (Low)</option>
+                  <option value="Lower-Middle">중하 (Lower-Middle)</option>
+                  <option value="Middle">중 (Middle)</option>
+                  <option value="Upper-Middle">중상 (Upper-Middle)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">고용 상태 (Employment)</label>
+                <select id="input-employment" onchange="triggerCalc()" class="block w-full rounded-lg border-slate-200 bg-slate-50 border p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                  <option value="Employed">정규 직업 소지 (Employed/Base)</option>
+                  <option value="Retired">은퇴자 (Retired)</option>
+                  <option value="Student">학생 (Student)</option>
+                  <option value="Unemployed">미취업/구직중 (Unemployed)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Right Column: Interactive Dashboard & Results -->
+    <section class="lg:col-span-5 flex flex-col gap-6">
+      
+      <!-- Sticky Outer for Desktop -->
+      <div class="lg:sticky lg:top-24 space-y-6">
+        
+        <!-- Interactive Dashboard Card -->
+        <div class="bg-white rounded-3xl p-6 shadow-md border border-slate-100 flex flex-col items-center justify-center relative overflow-hidden">
+          <div class="absolute -top-10 -right-10 w-40 h-40 bg-indigo-500/5 rounded-full blur-2xl"></div>
+          
+          <h2 class="text-sm font-bold text-slate-400 tracking-wider uppercase mb-3">실시간 예측 당뇨병 발병 위험도</h2>
+          
+          <!-- Large Circular Gauge -->
+          <div class="relative w-48 h-48 flex items-center justify-center">
+            <!-- Background Ring -->
+            <svg class="absolute top-0 left-0 w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="42" stroke="#e2e8f0" stroke-width="8" fill="transparent" />
+              <!-- Highlighted Ring -->
+              <circle id="gauge-circle" cx="50" cy="50" r="42" stroke="url(#gradient)" stroke-width="8" stroke-dasharray="263.89" stroke-dashoffset="263.89" stroke-linecap="round" fill="transparent" />
+              
+              <defs>
+                <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#4f46e5" />
+                  <stop id="gradient-stop-mid" offset="60%" stop-color="#f59e0b" />
+                  <stop id="gradient-stop-end" offset="100%" stop-color="#dc2626" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <!-- Label Inside -->
+            <div class="text-center z-10">
+              <span id="txt-probability" class="text-4xl sm:text-5xl font-extrabold tracking-tighter text-slate-800">0.0%</span>
+              <p class="text-[10px] text-slate-400 font-semibold mt-1 uppercase" id="badge-risk-status">분석중</p>
+            </div>
+          </div>
+
+          <!-- Risk Level Display badge -->
+          <div id="badge-risk-class" class="mt-4 px-4 py-1.5 rounded-full text-xs font-extrabold shadow-sm">
+            데이터 수집 중
+          </div>
+
+          <!-- Quick Analytics Paragraph -->
+          <p id="txt-analysis-feedback" class="text-xs text-center text-slate-500 leading-relaxed mt-4 px-2 max-w-sm">
+            환자의 고유한 신체 구조 및 혈당 지표를 분석 중입니다.
+          </p>
+        </div>
+
+        <!-- What-If Goal Simulator -->
+        <div class="bg-indigo-950 text-white rounded-3xl p-6 shadow-lg border border-indigo-900/40 relative overflow-hidden">
+          <div class="absolute right-0 bottom-0 w-24 h-24 bg-indigo-500/10 rounded-full blur-xl"></div>
+          <div class="flex items-center justify-between border-b border-indigo-800/60 pb-3 mb-4">
+            <h3 class="font-extrabold text-sm tracking-wide flex items-center gap-1.5">
+              <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i> WHAT-IF 개선 효과 시뮬레이터
+            </h3>
+            <span class="bg-indigo-800 text-indigo-200 text-[10px] px-2 py-0.5 rounded-md font-bold">건강 제언</span>
+          </div>
+
+          <p class="text-[11px] text-indigo-300 leading-relaxed mb-4">
+            질병 예측은 정적이지 않습니다! 아래 처방 목록을 실제로 시행한다면 환자의 위험도가 가상으로 얼마까지 감소하는지 실시간 확인하십시오.
+          </p>
+
+          <div class="space-y-3">
+            <label class="flex items-start gap-3 p-2.5 rounded-xl bg-indigo-900/40 border border-indigo-800/40 cursor-pointer hover:bg-indigo-900/60 transition">
+              <input type="checkbox" id="sim-exercise" onchange="runWhatIf()" class="mt-1 h-3.5 w-3.5 rounded text-indigo-600 border-indigo-700 bg-indigo-950 focus:ring-indigo-500">
+              <div class="text-xs">
+                <span class="font-bold text-emerald-300">중강도 운동량 증가</span> (주 150분 달성)
+                <p class="text-[10px] text-indigo-400">신체 표준 활동을 개선하여 대사 작용 유도</p>
+              </div>
+            </label>
+
+            <label class="flex items-start gap-3 p-2.5 rounded-xl bg-indigo-900/40 border border-indigo-800/40 cursor-pointer hover:bg-indigo-900/60 transition">
+              <input type="checkbox" id="sim-weight" onchange="runWhatIf()" class="mt-1 h-3.5 w-3.5 rounded text-indigo-600 border-indigo-700 bg-indigo-950 focus:ring-indigo-500">
+              <div class="text-xs">
+                <span class="font-bold text-emerald-300">체중 5% 감량 시행</span> (안전한 체질량지수 회복)
+                <p class="text-[10px] text-indigo-400">내장 지방 세포 크기 축소 및 인슐린 저항성 완화</p>
+              </div>
+            </label>
+
+            <label class="flex items-start gap-3 p-2.5 rounded-xl bg-indigo-900/40 border border-indigo-800/40 cursor-pointer hover:bg-indigo-900/60 transition">
+              <input type="checkbox" id="sim-diet" onchange="runWhatIf()" class="mt-1 h-3.5 w-3.5 rounded text-indigo-600 border-indigo-700 bg-indigo-950 focus:ring-indigo-500">
+              <div class="text-xs">
+                <span class="font-bold text-emerald-300">식생활 평가 점수 개선 (+2점)</span>
+                <p class="text-[10px] text-indigo-400">단순 정제 당류 공급을 억제하여 당화 스트레스 보호</p>
+              </div>
+            </label>
+          </div>
+
+          <!-- What-If Calculated Output -->
+          <div id="sim-result-box" class="mt-4 pt-4 border-t border-indigo-800/60 flex items-center justify-between text-xs hidden">
+            <span class="text-indigo-300">가상 개선 시 목표 발병률:</span>
+            <div class="flex items-center gap-1.5 font-extrabold">
+              <span id="sim-before-val" class="line-through text-slate-400">0%</span>
+              <i class="fa-solid fa-arrow-right text-emerald-400 text-[10px]"></i>
+              <span id="sim-after-val" class="text-emerald-400 text-sm">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Explainable AI (XAI) Feature Importance -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center justify-between">
+            <span>실시간 위협 및 방어 인자 가중치</span>
+            <span class="text-[10px] text-slate-400 font-normal">XAI 알고리즘 분석</span>
+          </h3>
+
+          <div class="space-y-3">
+            <div>
+              <p class="text-[10px] font-bold text-rose-500 uppercase mb-1.5">🚨 위험 가속 요인 TOP 2</p>
+              <div class="space-y-1.5" id="xai-risk-container">
+                <!-- Dynamic injected risk items -->
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-50">
+              <p class="text-[10px] font-bold text-emerald-600 uppercase mb-1.5">🛡️ 안전 방어 요인 TOP 2</p>
+              <div class="space-y-1.5" id="xai-defense-container">
+                <!-- Dynamic injected defense items -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action / Export Report -->
+        <button onclick="printReport()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 px-4 rounded-xl shadow transition duration-150 flex items-center justify-center gap-2 text-sm">
+          <i class="fa-solid fa-print"></i> 맞춤 진단 진료 보고서 인쇄 (PDF)
+        </button>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- PDF / Printing Report View (Hidden from main UI, styled perfectly for paper print) -->
+  <div id="print-area" class="hidden">
+    <div style="font-family: 'Pretendard', sans-serif; padding: 40px; color: #1e293b; max-width: 800px; margin: auto;">
+      <div style="border-bottom: 2px solid #4f46e5; padding-bottom: 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <h1 style="font-size: 28px; font-weight: 800; color: #1e1b4b; margin: 0;">AI 당뇨병 위험도 임상 보고서</h1>
+          <p style="font-size: 12px; color: #64748b; margin: 5px 0 0 0;">DIA-SENSE Logistic Regression Healthcare Analysis</p>
+        </div>
+        <div style="text-align: right;">
+          <p style="font-size: 11px; margin: 0; color: #64748b;">발행일자: 2026-06-22</p>
+          <p style="font-size: 11px; margin: 2px 0 0 0; color: #64748b;">검증 모델: Logistic Regression 2.5</p>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 20px; margin-bottom: 20px;">
+        <div style="flex: 1; background: #f8fafc; padding: 15px; border-radius: 12px;">
+          <h3 style="font-size: 14px; margin: 0 0 10px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; color: #4f46e5;">환자 기본 프로필</h3>
+          <p style="font-size: 12px; margin: 4px 0;"><strong style="color: #64748b;">나이 / 성별:</strong> <span id="p-print-age">0</span>세 / <span id="p-print-gender">0</span></p>
+          <p style="font-size: 12px; margin: 4px 0;"><strong style="color: #64748b;">체질량 지수 (BMI):</strong> <span id="p-print-bmi">0</span> kg/㎡</p>
+          <p style="font-size: 12px; margin: 4px 0;"><strong style="color: #64748b;">WHR (복부비율):</strong> <span id="p-print-whr">0</span></p>
+        </div>
+        <div style="flex: 1; background: #f8fafc; padding: 15px; border-radius: 12px; text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+          <h3 style="font-size: 13px; margin: 0 0 5px 0; color: #64748b;">발병 예측율</h3>
+          <span id="p-print-prob" style="font-size: 36px; font-weight: 800; color: #dc2626;">0.0%</span>
+          <span id="p-print-status" style="font-size: 12px; font-weight: 700; background: #fee2e2; color: #991b1b; padding: 2px 10px; border-radius: 20px; margin-top: 5px;">고위험</span>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 20px;">
+        <h3 style="font-size: 14px; margin: 0 0 10px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; color: #4f46e5;">중요 임상 기초 지표</h3>
+        <table style="width: 100%; font-size: 12px; border-collapse: collapse; text-align: left;">
+          <thead>
+            <tr style="background: #f1f5f9; border-bottom: 1px solid #cbd5e1;">
+              <th style="padding: 6px;">검사 수치명</th>
+              <th style="padding: 6px;">환자 측정값</th>
+              <th style="padding: 6px;">임상 참고 범위</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 6px;">당화혈색소 (HbA1c)</td>
+              <td style="padding: 6px; font-weight: bold;" id="p-print-hba1c">0%</td>
+              <td style="padding: 6px; color: #64748b;">정상범위 5.7% 미만</td>
+            </tr>
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 6px;">공복 혈당 (Fasting Glucose)</td>
+              <td style="padding: 6px; font-weight: bold;" id="p-print-glucose">0 mg/dL</td>
+              <td style="padding: 6px; color: #64748b;">정상범위 100 mg/dL 미만</td>
+            </tr>
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 6px;">수축기/이완기 혈압</td>
+              <td style="padding: 6px;" id="p-print-bp">0 / 0 mmHg</td>
+              <td style="padding: 6px; color: #64748b;">정상 120/80 mmHg 미만</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="margin-bottom: 20px;">
+        <h3 style="font-size: 14px; margin: 0 0 10px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; color: #4f46e5;">XAI 수리적 가중 분석</h3>
+        <p style="font-size: 11px; color: #64748b; line-height: 1.5;">
+          본 시스템의 탑재 모델(로지스틱 회귀 계수 및 환자 측정 데이터 표준화 스코어 가중합)에 의거하여 추출된 양의 위험 기여 요인(Risk Factors)과 안전 보호 요인(Protective Factors) 데이터입니다.
+        </p>
+        <div style="display: flex; gap: 20px; margin-top: 10px;">
+          <div style="flex: 1; border: 1px solid #fecaca; padding: 10px; border-radius: 8px;">
+            <p style="font-size: 12px; font-weight: bold; color: #b91c1c; margin: 0 0 6px 0;">위험 증폭 인자</p>
+            <ul style="font-size: 11px; padding-left: 15px; margin: 0; line-height: 1.6;" id="p-print-risk-factors">
+              <!-- JS Injected -->
+            </ul>
+          </div>
+          <div style="flex: 1; border: 1px solid #a7f3d0; padding: 10px; border-radius: 8px;">
+            <p style="font-size: 12px; font-weight: bold; color: #047857; margin: 0 0 6px 0;">안전 방어 인자</p>
+            <ul style="font-size: 11px; padding-left: 15px; margin: 0; line-height: 1.6;" id="p-print-defense-factors">
+              <!-- JS Injected -->
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div style="background: #eef2ff; padding: 15px; border-radius: 12px;">
+        <h3 style="font-size: 13px; margin: 0 0 5px 0; color: #3730a3; font-weight: bold;">AI 정밀 영양 및 행동 치료 처방 (AI Health Advisor)</h3>
+        <p style="font-size: 11px; line-height: 1.6; margin: 0; color: #1e1b4b;" id="p-print-feedback">
+          분석 데이터 결과 로딩 중...
+        </p>
+      </div>
+
+      <div style="margin-top: 40px; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px;">
+        <p style="font-size: 10px; color: #94a3b8; margin: 0;">※ 본 보고서는 학습된 기계학습 모델의 통계에 기초한 것이므로, 의학적 확진을 대신하지 않습니다. 이상 징후 발생 시 임상 전문의와의 진료 상담을 필수로 진행하십시오.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-slate-900 text-slate-400 text-xs py-8 border-t border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4">
+      <div>
+        <p class="font-bold text-slate-300">© 2026 AI DIA-SENSE Healthcare Solutions.</p>
+        <p class="mt-1">Designed for Research and Clinical Reference. Parameters extracted from Logistic Regression trained model.</p>
+      </div>
+      <div class="flex gap-4">
+        <a href="#" class="hover:text-white transition">개인정보 처리방침</a>
+        <a href="#" class="hover:text-white transition">이용약관</a>
+        <a href="#" class="hover:text-white transition">임상 학술정보</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Script logic for Data, Standardization and Logistic Regression calculations -->
+  <script>
+    // 1. Model Variables Injected from User Request
+    const MODEL_CONFIG = {
+      "intercept": 0.9174422124348127,
+      "weights": {
+        "age": 0.11493876663011227,
+        "alcohol_consumption_per_week": -0.014420326426960953,
+        "physical_activity_minutes_per_week": -0.06822387707013154,
+        "diet_score": -0.03059092978173096,
+        "sleep_hours_per_day": -0.017927450181697058,
+        "screen_time_hours_per_day": 0.010115232008076564,
+        "family_history_diabetes": 0.17353546801987055,
+        "hypertension_history": -0.004792565035850206,
+        "cardiovascular_history": 0.020168043700407957,
+        "bmi": 0.029156592255091828,
+        "waist_to_hip_ratio": 0.02611363075007996,
+        "systolic_bp": 0.001899611986123441,
+        "diastolic_bp": -0.009567569307378785,
+        "heart_rate": 0.00951536038569332,
+        "cholesterol_total": -0.012806607516531234,
+        "hdl_cholesterol": -0.029558621202760454,
+        "ldl_cholesterol": 0.03300334122434701,
+        "triglycerides": 0.015800703332919237,
+        "glucose_fasting": 0.22777062518034902,
+        "glucose_postprandial": 0.019112294984679354,
+        "insulin_level": -0.00039960626184654406,
+        "hba1c": 2.7741310132887276,
+        "gender_Male": 0.007638945703649031,
+        "gender_Other": 0.02026311612902451,
+        "ethnicity_Black": -0.015091279511696747,
+        "ethnicity_Hispanic": -0.013037829968706094,
+        "ethnicity_Other": -0.00020653027243550993,
+        "ethnicity_White": 0.005219692910631626,
+        "education_level_Highschool": -0.008578229444738761,
+        "education_level_No formal": 0.002348936614095888,
+        "education_level_Postgraduate": -0.027340003577182897,
+        "income_level_Low": -0.006944262799698482,
+        "income_level_Lower-Middle": -0.026732545645405954,
+        "income_level_Middle": -0.03361663806468585,
+        "income_level_Upper-Middle": -0.022447503953767826,
+        "employment_status_Retired": -0.008791341956282922,
+        "employment_status_Student": -0.004710070353056269,
+        "employment_status_Unemployed": 0.01098647756031704,
+        "smoking_status_Former": 0.006396177520260607,
+        "smoking_status_Never": 0.00604861258385239
+      },
+      "scaler": {
+        "age": { "mean": 50.07884285714286, "std": 15.592772073840324 },
+        "alcohol_consumption_per_week": { "mean": 2.0038142857142858, "std": 1.4176740587803585 },
+        "physical_activity_minutes_per_week": { "mean": 119.06134285714286, "std": 84.65174022291664 },
+        "diet_score": { "mean": 5.996062857142857, "std": 1.7786122797741124 },
+        "sleep_hours_per_day": { "mean": 7.0014971428571435, "std": 1.094200054178058 },
+        "screen_time_hours_per_day": { "mean": 5.9992657142857135, "std": 2.4709334333917337 },
+        "family_history_diabetes": { "mean": 0.2189, "std": 0.4135006529619996 },
+        "hypertension_history": { "mean": 0.2504857142857143, "std": 0.433292766180662 },
+        "cardiovascular_history": { "mean": 0.07835714285714286, "std": 0.2687327687878948 },
+        "bmi": { "mean": 25.59984285714286, "std": 3.5879456483210728 },
+        "waist_to_hip_ratio": { "mean": 0.8559254285714285, "std": 0.04682243826218715 },
+        "systolic_bp": { "mean": 115.78665714285714, "std": 14.28063220777979 },
+        "diastolic_bp": { "mean": 75.22774285714286, "std": 8.214990934149792 },
+        "heart_rate": { "mean": 69.61125714285714, "std": 8.37134357655536 },
+        "cholesterol_total": { "mean": 185.9565142857143, "std": 31.999061957118528 },
+        "hdl_cholesterol": { "mean": 54.059042857142856, "std": 10.267863163337365 },
+        "ldl_cholesterol": { "mean": 102.92944285714286, "std": 33.397954710317954 },
+        "triglycerides": { "mean": 121.49435714285714, "std": 43.3538730797527 },
+        "glucose_fasting": { "mean": 111.1033, "std": 13.571921665019607 },
+        "glucose_postprandial": { "mean": 160.11455714285714, "std": 30.885693952811465 },
+        "insulin_level": { "mean": 9.050851714285715, "std": 4.9605759637088145 },
+        "hba1c": { "mean": 6.522409571428571, "std": 0.8115108561687984 },
+        "gender_Male": { "mean": 0.47787142857142856, "std": 0.49951008631110805 },
+        "gender_Other": { "mean": 0.020257142857142856, "std": 0.1408786393333218 },
+        "ethnicity_Black": { "mean": 0.18061428571428573, "std": 0.3846982785381345 },
+        "ethnicity_Hispanic": { "mean": 0.20064285714285715, "std": 0.4004813366692737 },
+        "ethnicity_Other": { "mean": 0.050385714285714284, "std": 0.21873955765163433 },
+        "ethnicity_White": { "mean": 0.44842857142857145, "std": 0.49733327634002333 },
+        "education_level_Highschool": { "mean": 0.4494, "std": 0.4974330507716592 },
+        "education_level_No formal": { "mean": 0.05141428571428571, "std": 0.220841248272997 },
+        "education_level_Postgraduate": { "mean": 0.1493857142857143, "std": 0.35646826317788965 },
+        "income_level_Low": { "mean": 0.14691428571428572, "std": 0.3540204490807655 },
+        "income_level_Lower-Middle": { "mean": 0.2520428571428571, "std": 0.4341857382573988 },
+        "income_level_Middle": { "mean": 0.3519857142857143, "std": 0.4775895426247206 },
+        "income_level_Upper-Middle": { "mean": 0.19961428571428572, "std": 0.39971042349813846 },
+        "employment_status_Retired": { "mean": 0.21687142857142858, "std": 0.4121143191407165 },
+        "employment_status_Student": { "mean": 0.06111428571428571, "std": 0.2395398292474936 },
+        "employment_status_Unemployed": { "mean": 0.12075714285714285, "std": 0.32584483317389346 },
+        "smoking_status_Former": { "mean": 0.2004142857142857, "std": 0.4003103793257407 },
+        "smoking_status_Never": { "mean": 0.5973857142857143, "std": 0.49042432918143575 }
+      }
+    };
+
+    // Human-friendly name translation dictionary for XAI representation
+    const ATTRIBUTE_LABELS = {
+      "hba1c": "당화혈색소 (HbA1c)",
+      "glucose_fasting": "공복 혈당 (Fasting Glucose)",
+      "family_history_diabetes": "당뇨 가족력 여부",
+      "age": "환자 연령 (Age)",
+      "physical_activity_minutes_per_week": "신체 주간 신진대사 활동량",
+      "income_level_Middle": "소득분위: 중",
+      "ldl_cholesterol": "LDL 콜레스테롤",
+      "diet_score": "식습관 점수",
+      "hdl_cholesterol": "HDL 유익 콜레스테롤",
+      "bmi": "체질량지수 (BMI)",
+      "education_level_Postgraduate": "교육수준: 대학원 이상",
+      "income_level_Lower-Middle": "소득분위: 중하",
+      "waist_to_hip_ratio": "허리-엉덩이 비율 (WHR)",
+      "income_level_Upper-Middle": "소득분위: 중상",
+      "gender_Other": "성별 분주: 기타",
+      "cardiovascular_history": "심혈관 질환 과거력",
+      "glucose_postprandial": "식후 2시간 혈당",
+      "sleep_hours_per_day": "수면 적정 시간",
+      "triglycerides": "중성지방",
+      "ethnicity_Black": "인종 분류: 흑인계",
+      "alcohol_consumption_per_week": "주간 알코올 섭취",
+      "ethnicity_Hispanic": "인종 분류: 히스패닉계",
+      "cholesterol_total": "총 콜레스테롤",
+      "employment_status_Unemployed": "고용 상태: 미취업",
+      "screen_time_hours_per_day": "스크린 타임 영향도",
+      "diastolic_bp": "이완기 혈압",
+      "heart_rate": "안정시 심박수",
+      "employment_status_Retired": "고용 상태: 은퇴",
+      "education_level_Highschool": "교육수준: 고등학교",
+      "gender_Male": "성별 분주: 남성",
+      "income_level_Low": "소득분위: 하",
+      "smoking_status_Former": "과거 흡연 유무",
+      "smoking_status_Never": "비흡연 유무",
+      "ethnicity_White": "인종 분류: 백인계",
+      "hypertension_history": "고혈압 과거력",
+      "employment_status_Student": "고용 상태: 학생",
+      "education_level_No formal": "교육수준: 무학",
+      "systolic_bp": "수축기 혈압",
+      "insulin_level": "체내 인슐린 분비도",
+      "ethnicity_Other": "인종 분류: 기타"
+    };
+
+    // Healthy presets configuration profiles
+    const PRESETS = {
+      healthy: {
+        age: 32, gender: "Female", height: 165, weight: 54, waist: 70, hip: 90,
+        ethnicity: "Asian", education: "College", income: "High", employment: "Employed",
+        activity: 210, diet: 9, sleep: 7.5, screen: 3.5, alcohol: 0.5, smoking: "Never",
+        family_history: 0, hypertension: 0, cardio: 0,
+        systolic: 112, diastolic: 72, heartrate: 65,
+        chol_total: 172, hdl: 60, ldl: 90, triglycerides: 88,
+        fasting_glucose: 85, post_glucose: 110, insulin: 6.0, hba1c: 5.1
+      },
+      borderline: {
+        age: 50, gender: "Male", height: 172, weight: 78, waist: 88, hip: 96,
+        ethnicity: "White", education: "Highschool", income: "Middle", employment: "Employed",
+        activity: 80, diet: 5, sleep: 6.0, screen: 6.5, alcohol: 2.5, smoking: "Former",
+        family_history: 1, hypertension: 1, cardio: 0,
+        systolic: 126, diastolic: 81, heartrate: 74,
+        chol_total: 210, hdl: 42, ldl: 125, triglycerides: 165,
+        fasting_glucose: 115, post_glucose: 170, insulin: 11.0, hba1c: 6.2
+      },
+      high: {
+        age: 64, gender: "Male", height: 170, weight: 89, waist: 102, hip: 98,
+        ethnicity: "Black", education: "No formal", income: "Low", employment: "Retired",
+        activity: 10, diet: 2, sleep: 5.0, screen: 8.5, alcohol: 5.0, smoking: "Current",
+        family_history: 1, hypertension: 1, cardio: 1,
+        systolic: 145, diastolic: 92, heartrate: 82,
+        chol_total: 255, hdl: 32, ldl: 160, triglycerides: 260,
+        fasting_glucose: 142, post_glucose: 215, insulin: 16.5, hba1c: 7.8
+      }
+    };
+
+    // Dynamic state management
+    let activeTab = 'physical';
+    let currentInputs = { ...PRESETS.borderline }; // default initialization load
+
+    // Initial boot operations
+    window.onload = function() {
+      loadPresetValues(currentInputs);
+      triggerCalc();
+    };
+
+    // Tab switcher
+    function switchTab(tabId) {
+      activeTab = tabId;
+      const tabs = ['physical', 'clinical', 'lifestyle', 'history'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        const panel = document.getElementById(`panel-${t}`);
+        if (t === tabId) {
+          btn.className = "flex-1 py-2.5 text-sm font-semibold rounded-lg text-center transition flex items-center justify-center gap-2 bg-indigo-50 text-indigo-700";
+          panel.classList.remove('hidden');
+        } else {
+          btn.className = "flex-1 py-2.5 text-sm font-semibold rounded-lg text-center transition flex items-center justify-center gap-2 text-slate-500 hover:bg-slate-50";
+          panel.classList.add('hidden');
+        }
+      });
+    }
+
+    // Load presets into input fields
+    function loadPreset(key) {
+      currentInputs = { ...PRESETS[key] };
+      loadPresetValues(currentInputs);
+      
+      // Reset simulator checkbox toggles to clear clean run
+      document.getElementById('sim-exercise').checked = false;
+      document.getElementById('sim-weight').checked = false;
+      document.getElementById('sim-diet').checked = false;
+      document.getElementById('sim-result-box').classList.add('hidden');
+
+      triggerCalc();
+    }
+
+    function loadPresetValues(profile) {
+      document.getElementById('input-age').value = profile.age;
+      document.getElementById('input-gender').value = profile.gender;
+      document.getElementById('input-height').value = profile.height;
+      document.getElementById('input-weight').value = profile.weight;
+      document.getElementById('input-waist').value = profile.waist;
+      document.getElementById('input-hip').value = profile.hip;
+      document.getElementById('input-ethnicity').value = profile.ethnicity;
+      document.getElementById('input-education').value = profile.education;
+      document.getElementById('input-income').value = profile.income;
+      document.getElementById('input-employment').value = profile.employment;
+      document.getElementById('input-activity').value = profile.activity;
+      document.getElementById('display-activity').innerText = profile.activity + " 분";
+      document.getElementById('input-diet').value = profile.diet;
+      document.getElementById('display-diet').innerText = profile.diet + " 점";
+      document.getElementById('input-sleep').value = profile.sleep;
+      document.getElementById('input-screen').value = profile.screen;
+      document.getElementById('input-alcohol').value = profile.alcohol;
+      document.getElementById('input-smoking').value = profile.smoking;
+      
+      document.getElementById('input-history-family').checked = profile.family_history === 1;
+      document.getElementById('input-history-hypertension').checked = profile.hypertension === 1;
+      document.getElementById('input-history-cardio').checked = profile.cardio === 1;
+      
+      toggleCheckboxStyle('fam');
+      toggleCheckboxStyle('hyp');
+      toggleCheckboxStyle('cardio');
+
+      document.getElementById('input-systolic').value = profile.systolic;
+      document.getElementById('input-diastolic').value = profile.diastolic;
+      document.getElementById('input-heartrate').value = profile.heartrate;
+      document.getElementById('input-chol-total').value = profile.chol_total;
+      document.getElementById('input-chol-hdl').value = profile.hdl;
+      document.getElementById('input-chol-ldl').value = profile.ldl;
+      document.getElementById('input-triglycerides').value = profile.triglycerides;
+      document.getElementById('input-fasting-glucose').value = profile.fasting_glucose;
+      document.getElementById('input-post-glucose').value = profile.post_glucose;
+      document.getElementById('input-insulin').value = profile.insulin;
+      document.getElementById('input-hba1c').value = profile.hba1c;
+    }
+
+    // Capture current GUI values and store in memory state
+    function readInputs() {
+      const height = parseFloat(document.getElementById('input-height').value) || 165;
+      const weight = parseFloat(document.getElementById('input-weight').value) || 65;
+      const waist = parseFloat(document.getElementById('input-waist').value) || 80;
+      const hip = parseFloat(document.getElementById('input-hip').value) || 95;
+
+      // BMI automatic formula
+      const bmi = weight / ((height / 100) * (height / 100));
+      document.getElementById('label-bmi').innerText = bmi.toFixed(2) + " kg/㎡";
+
+      // WHR ratio logic
+      const whr = waist / hip;
+      document.getElementById('label-whr').innerText = whr.toFixed(2);
+
+      currentInputs = {
+        age: parseFloat(document.getElementById('input-age').value) || 50,
+        gender: document.getElementById('input-gender').value,
+        height: height,
+        weight: weight,
+        bmi: bmi,
+        waist: waist,
+        hip: hip,
+        whr: whr,
+        ethnicity: document.getElementById('input-ethnicity').value,
+        education: document.getElementById('input-education').value,
+        income: document.getElementById('input-income').value,
+        employment: document.getElementById('input-employment').value,
+        activity: parseFloat(document.getElementById('input-activity').value) || 0,
+        diet: parseFloat(document.getElementById('input-diet').value) || 5,
+        sleep: parseFloat(document.getElementById('input-sleep').value) || 7,
+        screen: parseFloat(document.getElementById('input-screen').value) || 6,
+        alcohol: parseFloat(document.getElementById('input-alcohol').value) || 0,
+        smoking: document.getElementById('input-smoking').value,
+        family_history: document.getElementById('input-history-family').checked ? 1 : 0,
+        hypertension: document.getElementById('input-history-hypertension').checked ? 1 : 0,
+        cardio: document.getElementById('input-history-cardio').checked ? 1 : 0,
+        systolic: parseFloat(document.getElementById('input-systolic').value) || 115,
+        diastolic: parseFloat(document.getElementById('input-diastolic').value) || 75,
+        heartrate: parseFloat(document.getElementById('input-heartrate').value) || 70,
+        chol_total: parseFloat(document.getElementById('input-chol-total').value) || 185,
+        hdl: parseFloat(document.getElementById('input-chol-hdl').value) || 54,
+        ldl: parseFloat(document.getElementById('input-chol-ldl').value) || 103,
+        triglycerides: parseFloat(document.getElementById('input-triglycerides').value) || 120,
+        fasting_glucose: parseFloat(document.getElementById('input-fasting-glucose').value) || 111,
+        post_glucose: parseFloat(document.getElementById('input-post-glucose').value) || 160,
+        insulin: parseFloat(document.getElementById('input-insulin').value) || 9,
+        hba1c: parseFloat(document.getElementById('input-hba1c').value) || 6.5
+      };
+    }
+
+    // Map internal JS states into ML parameters
+    function mapToFeatures(inputs) {
+      const features = {};
+      
+      features["age"] = inputs.age;
+      features["alcohol_consumption_per_week"] = inputs.alcohol;
+      features["physical_activity_minutes_per_week"] = inputs.activity;
+      features["diet_score"] = inputs.diet;
+      features["sleep_hours_per_day"] = inputs.sleep;
+      features["screen_time_hours_per_day"] = inputs.screen;
+      features["family_history_diabetes"] = inputs.family_history;
+      features["hypertension_history"] = inputs.hypertension;
+      features["cardiovascular_history"] = inputs.cardio;
+      features["bmi"] = inputs.bmi;
+      features["waist_to_hip_ratio"] = inputs.whr;
+      features["systolic_bp"] = inputs.systolic;
+      features["diastolic_bp"] = inputs.diastolic;
+      features["heart_rate"] = inputs.heartrate;
+      features["cholesterol_total"] = inputs.chol_total;
+      features["hdl_cholesterol"] = inputs.hdl;
+      features["ldl_cholesterol"] = inputs.ldl;
+      features["triglycerides"] = inputs.triglycerides;
+      features["glucose_fasting"] = inputs.fasting_glucose;
+      features["glucose_postprandial"] = inputs.post_glucose;
+      features["insulin_level"] = inputs.insulin;
+      features["hba1c"] = inputs.hba1c;
+
+      // Categorical Mapping (OHE Base mapping logic)
+      features["gender_Male"] = inputs.gender === "Male" ? 1 : 0;
+      features["gender_Other"] = inputs.gender === "Other" ? 1 : 0;
+      
+      features["ethnicity_Black"] = inputs.ethnicity === "Black" ? 1 : 0;
+      features["ethnicity_Hispanic"] = inputs.ethnicity === "Hispanic" ? 1 : 0;
+      features["ethnicity_Other"] = inputs.ethnicity === "Other" ? 1 : 0;
+      features["ethnicity_White"] = inputs.ethnicity === "White" ? 1 : 0;
+
+      features["education_level_Highschool"] = inputs.education === "Highschool" ? 1 : 0;
+      features["education_level_No formal"] = inputs.education === "No formal" ? 1 : 0;
+      features["education_level_Postgraduate"] = inputs.education === "Postgraduate" ? 1 : 0;
+
+      features["income_level_Low"] = inputs.income === "Low" ? 1 : 0;
+      features["income_level_Lower-Middle"] = inputs.income === "Lower-Middle" ? 1 : 0;
+      features["income_level_Middle"] = inputs.income === "Middle" ? 1 : 0;
+      features["income_level_Upper-Middle"] = inputs.income === "Upper-Middle" ? 1 : 0;
+
+      features["employment_status_Retired"] = inputs.employment === "Retired" ? 1 : 0;
+      features["employment_status_Student"] = inputs.employment === "Student" ? 1 : 0;
+      features["employment_status_Unemployed"] = inputs.employment === "Unemployed" ? 1 : 0;
+
+      features["smoking_status_Former"] = inputs.smoking === "Former" ? 1 : 0;
+      features["smoking_status_Never"] = inputs.smoking === "Never" ? 1 : 0;
+
+      return features;
+    }
+
+    // Logistic regression execution engine
+    function evaluateModel(mapped) {
+      let logOdds = MODEL_CONFIG.intercept;
+      const contributions = [];
+
+      for (const featureName in MODEL_CONFIG.weights) {
+        const rawValue = mapped[featureName] !== undefined ? mapped[featureName] : 0;
+        const scalerInfo = MODEL_CONFIG.scaler[featureName];
+        
+        let standardizedValue = rawValue;
+        if (scalerInfo) {
+          standardizedValue = (rawValue - scalerInfo.mean) / scalerInfo.std;
+        }
+
+        const featureWeight = MODEL_CONFIG.weights[featureName];
+        const weightedTerm = standardizedValue * featureWeight;
+        logOdds += weightedTerm;
+
+        contributions.push({
+          key: featureName,
+          label: ATTRIBUTE_LABELS[featureName] || featureName,
+          rawValue: rawValue,
+          standardized: standardizedValue,
+          weight: featureWeight,
+          impact: weightedTerm
+        });
+      }
+
+      // Mathematical Sigmoid formulation
+      const probability = 1 / (1 + Math.exp(-logOdds));
+      return { probability, logOdds, contributions };
+    }
+
+    // Main real-time trigger loop
+    function triggerCalc() {
+      readInputs();
+      const mapped = mapToFeatures(currentInputs);
+      const output = evaluateModel(mapped);
+      
+      const probPercent = output.probability * 100;
+      updateUI(probPercent, output.contributions);
+      runWhatIf(); // dynamic linked update
+    }
+
+    // Sync input range displays
+    function syncRangeValue(id) {
+      const val = document.getElementById(`input-${id}`).value;
+      let suffix = " 분";
+      if (id === 'diet') suffix = " 점";
+      document.getElementById(`display-${id}`).innerText = val + suffix;
+      triggerCalc();
+    }
+
+    // Handle check state aesthetics
+    function toggleCheckboxStyle(prefix) {
+      const isChecked = document.getElementById(`input-history-${prefix === 'fam' ? 'family' : prefix === 'hyp' ? 'hypertension' : 'cardio'}`).checked;
+      const container = document.getElementById(`btn-${prefix}`);
+      if (isChecked) {
+        container.classList.remove('bg-slate-50', 'border-slate-200');
+        container.classList.add('bg-indigo-50', 'border-indigo-200', 'ring-2', 'ring-indigo-500/20');
+      } else {
+        container.classList.add('bg-slate-50', 'border-slate-200');
+        container.classList.remove('bg-indigo-50', 'border-indigo-200', 'ring-2', 'ring-indigo-500/20');
+      }
+    }
+
+    // Draw UI Updates (Circular Gauge, Color classes, and Feedbacks)
+    function updateUI(probability, contributions) {
+      // 1. Set numeric value text
+      document.getElementById('txt-probability').innerText = probability.toFixed(1) + "%";
+      
+      // 2. Animate Circular Progress Gauge Offset
+      const circle = document.getElementById('gauge-circle');
+      const maxOffset = 263.89; // Calculated SVG perimeter for Radius 42 (2 * pi * r)
+      const targetOffset = maxOffset - (maxOffset * (probability / 100));
+      circle.style.strokeDashoffset = targetOffset;
+
+      // 3. Status Categorization classes and badge coloring
+      const badge = document.getElementById('badge-risk-class');
+      const statusText = document.getElementById('badge-risk-status');
+      let badgeClass = "bg-slate-100 text-slate-800";
+      let statusStr = "분석 미달";
+      let feedbackStr = "";
+
+      if (probability < 15) {
+        badgeClass = "bg-emerald-100 text-emerald-800 border border-emerald-200";
+        statusStr = "안전 정상군 (Healthy Baseline)";
+        feedbackStr = "대사 기능 및 임상 인자가 우수하게 관리되고 있습니다. 규칙적인 건강 습관 유지를 적극 권장합니다.";
+      } else if (probability < 45) {
+        badgeClass = "bg-amber-100 text-amber-800 border border-amber-200";
+        statusStr = "당뇨 전단계 주의군 (Borderline Alert)";
+        feedbackStr = "혈당 및 생활지표 상의 인슐린 감수성 경고 신호가 발생하고 있습니다. 식단 관리 및 운동 가속화 처방이 필요합니다.";
+      } else if (probability < 75) {
+        badgeClass = "bg-orange-100 text-orange-800 border border-orange-200";
+        statusStr = "당뇨 고위험군 (High-Risk Category)";
+        feedbackStr = "현재 대사 지표 분석 상 당뇨 발병 가능성이 극히 높은 단계입니다. 내분비계 임상 검진을 강력하게 촉구합니다.";
+      } else {
+        badgeClass = "bg-rose-100 text-rose-800 border border-rose-200 animate-pulse";
+        statusStr = "초고위험 당뇨의심군 (Clinical Action Required)";
+        feedbackStr = "당화혈색소 및 공복혈당 수치가 임상적 정밀 요건을 이미 넘어서 당뇨 확진 상태일 가능성이 높습니다. 전문 의료 상담이 필요합니다.";
+      }
+
+      badge.className = `mt-4 px-4 py-1.5 rounded-full text-xs font-extrabold shadow-sm ${badgeClass}`;
+      badge.innerText = statusStr;
+      statusText.innerText = `위험 등급: ${probability < 45 ? (probability < 15 ? "저위험" : "경계선") : (probability < 75 ? "고위험" : "매우위험")}`;
+      document.getElementById('txt-analysis-feedback').innerText = feedbackStr;
+
+      // 4. Update explainable AI (XAI) feature importance containers
+      // Sort contributions by mathematical influence
+      // Highest positive influence = Risk booster, Highest negative influence = Defense factor
+      const sortedRisk = [...contributions].sort((a, b) => b.impact - a.impact);
+      const sortedDefense = [...contributions].sort((a, b) => a.impact - b.impact);
+
+      const riskContainer = document.getElementById('xai-risk-container');
+      const defenseContainer = document.getElementById('xai-defense-container');
+
+      riskContainer.innerHTML = '';
+      defenseContainer.innerHTML = '';
+
+      // Append top 2 risks
+      for (let i = 0; i < 2; i++) {
+        const item = sortedRisk[i];
+        if (item && item.impact > 0.01) {
+          riskContainer.innerHTML += `
+            <div class="flex items-center justify-between bg-rose-50/50 p-2 rounded-lg border border-rose-100/40 text-xs">
+              <span class="text-slate-700 font-medium">${item.label}</span>
+              <span class="text-rose-600 font-bold flex items-center gap-1">
+                +${(item.impact * 10).toFixed(2)}pt <i class="fa-solid fa-caret-up"></i>
+              </span>
+            </div>
+          `;
+        }
+      }
+      if (riskContainer.innerHTML === '') {
+        riskContainer.innerHTML = '<p class="text-[10px] text-slate-400">인지되는 기여도 높은 위험 요인이 발견되지 않았습니다.</p>';
+      }
+
+      // Append top 2 defenses
+      for (let i = 0; i < 2; i++) {
+        const item = sortedDefense[i];
+        if (item && item.impact < -0.01) {
+          defenseContainer.innerHTML += `
+            <div class="flex items-center justify-between bg-emerald-50/50 p-2 rounded-lg border border-emerald-100/40 text-xs">
+              <span class="text-slate-700 font-medium">${item.label}</span>
+              <span class="text-emerald-600 font-bold flex items-center gap-1">
+                ${(item.impact * 10).toFixed(2)}pt <i class="fa-solid fa-caret-down"></i>
+              </span>
+            </div>
+          `;
+        }
+      }
+      if (defenseContainer.innerHTML === '') {
+        defenseContainer.innerHTML = '<p class="text-[10px] text-slate-400">안전을 공고화할 만한 보호 요인이 부재합니다. 건강 관리를 지지하십시오.</p>';
+      }
+    }
+
+    // "What-if" simulation logic
+    function runWhatIf() {
+      const simExercise = document.getElementById('sim-exercise').checked;
+      const simWeight = document.getElementById('sim-weight').checked;
+      const simDiet = document.getElementById('sim-diet').checked;
+
+      const simBox = document.getElementById('sim-result-box');
+      
+      if (!simExercise && !simWeight && !simDiet) {
+        simBox.classList.add('hidden');
+        return;
+      }
+
+      // Clone original inputs
+      const simulatedInputs = { ...currentInputs };
+
+      if (simExercise) {
+        // Increase weekly physical activity to at least recommended 150 minutes
+        if (simulatedInputs.activity < 150) simulatedInputs.activity = 150;
+      }
+      if (simWeight) {
+        // Safe 5% weight loss simulation adjusts BMI & WHR proportionally
+        simulatedInputs.weight = simulatedInputs.weight * 0.95;
+        simulatedInputs.bmi = simulatedInputs.weight / ((simulatedInputs.height / 100) * (simulatedInputs.height / 100));
+        simulatedInputs.whr = simulatedInputs.whr * 0.97; // conservative waist reduction ratio
+      }
+      if (simDiet) {
+        // Improve diet score by positive adjustment 2 points
+        simulatedInputs.diet = Math.min(10, simulatedInputs.diet + 2);
+      }
+
+      const mappedOrig = mapToFeatures(currentInputs);
+      const origResult = evaluateModel(mappedOrig);
+
+      const mappedSim = mapToFeatures(simulatedInputs);
+      const simResult = evaluateModel(mappedSim);
+
+      document.getElementById('sim-before-val').innerText = (origResult.probability * 100).toFixed(1) + "%";
+      document.getElementById('sim-after-val').innerText = (simResult.probability * 100).toFixed(1) + "%";
+      simBox.classList.remove('hidden');
+    }
+
+    // Print Layout Setup & Generation
+    function printReport() {
+      readInputs();
+      const mapped = mapToFeatures(currentInputs);
+      const output = evaluateModel(mapped);
+      const probability = output.probability * 100;
+
+      // Populate print elements
+      document.getElementById('p-print-age').innerText = currentInputs.age;
+      document.getElementById('p-print-gender').innerText = currentInputs.gender === 'Female' ? '여성' : currentInputs.gender === 'Male' ? '남성' : '기타';
+      document.getElementById('p-print-bmi').innerText = currentInputs.bmi.toFixed(2);
+      document.getElementById('p-print-whr').innerText = currentInputs.whr.toFixed(2);
+      document.getElementById('p-print-prob').innerText = probability.toFixed(1) + "%";
+      
+      const statusText = document.getElementById('badge-risk-class').innerText;
+      document.getElementById('p-print-status').innerText = statusText;
+
+      document.getElementById('p-print-hba1c').innerText = currentInputs.hba1c.toFixed(1) + "%";
+      document.getElementById('p-print-glucose').innerText = currentInputs.fasting_glucose + " mg/dL";
+      document.getElementById('p-print-bp').innerText = `${currentInputs.systolic} / ${currentInputs.diastolic} mmHg`;
+      document.getElementById('p-print-feedback').innerText = document.getElementById('txt-analysis-feedback').innerText;
+
+      // Render top XAI lists
+      const sortedRisk = [...output.contributions].sort((a, b) => b.impact - a.impact);
+      const sortedDefense = [...output.contributions].sort((a, b) => a.impact - b.impact);
+
+      const printRiskUl = document.getElementById('p-print-risk-factors');
+      const printDefenseUl = document.getElementById('p-print-defense-factors');
+      printRiskUl.innerHTML = '';
+      printDefenseUl.innerHTML = '';
+
+      for (let i = 0; i < 4; i++) {
+        if (sortedRisk[i] && sortedRisk[i].impact > 0.01) {
+          printRiskUl.innerHTML += `<li><strong>${sortedRisk[i].label}</strong>: 수치 기여 (+${(sortedRisk[i].impact * 10).toFixed(1)}pt)</li>`;
+        }
+        if (sortedDefense[i] && sortedDefense[i].impact < -0.01) {
+          printDefenseUl.innerHTML += `<li><strong>${sortedDefense[i].label}</strong>: 수치 완화 (${(sortedDefense[i].impact * 10).toFixed(1)}pt)</li>`;
+        }
+      }
+
+      // Hide main body wrapper, show print area, trigger browser printing, restore
+      const printContents = document.getElementById('print-area').innerHTML;
+      const originalContents = document.body.innerHTML;
+
+      document.body.innerHTML = printContents;
+      window.print();
+      document.body.innerHTML = originalContents;
+
+      // Re-initialize state listener bindings to restore interactive flow
+      window.location.reload();
+    }
+  </script>
+</body>
+</html>
